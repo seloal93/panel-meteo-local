@@ -3,19 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Panel Meteorológico — Viento y Lluvia</title>
+  <title>MeteoRadar 24h — Comparador Visual y Mapa</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-inner: rgba(15, 23, 42, 0.6);
+      --bg: #0b1120;
+      --panel: #131c31;
+      --card: #18233c;
+      --card-inner: #0f172a;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
       --good: #22c55e;
       --warn: #f59e0b;
       --bad: #ef4444;
-      --border: #334155;
+      --border: #26334d;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -23,11 +29,11 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
-      padding: 24px 16px 60px;
+      line-height: 1.45;
+      padding: 20px 16px 60px;
     }
 
-    .container { max-width: 1200px; margin: 0 auto; }
+    .container { max-width: 1280px; margin: 0 auto; }
 
     header {
       display: flex;
@@ -35,153 +41,269 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
-    header h1 { font-size: 1.6rem; }
-    header p { color: var(--muted); font-size: 0.9rem; }
+    header h1 { font-size: 1.55rem; letter-spacing: -0.02em; }
+    header p { color: var(--muted); font-size: 0.88rem; }
 
-    .controls {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 20px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }
-
-    input[type="text"] {
-      flex: 1;
-      min-width: 220px;
-      background: #0f172a;
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 9px 12px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-    }
-    input[type="text"]:focus {
-      outline: none;
-      border-color: var(--accent);
-    }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
     button {
-      background: #0f172a;
+      background: var(--card-inner);
       color: var(--text);
       border: 1px solid var(--border);
-      padding: 9px 14px;
-      border-radius: 8px;
+      padding: 8px 13px;
+      border-radius: 9px;
       cursor: pointer;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       transition: 0.15s;
     }
-    button:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
     button.primary {
-      background: rgba(56, 189, 248, 0.15);
+      background: var(--accent-soft);
       border-color: var(--accent);
       color: var(--accent);
     }
-
-    .status-msg {
-      width: 100%;
-      font-size: 0.82rem;
-      color: var(--muted);
+    button.active {
+      background: var(--accent);
+      color: #0b1120;
+      border-color: var(--accent);
     }
 
-    .grid {
+    /* Buscador y Mapa */
+    .top-workspace {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      grid-template-columns: 380px 1fr;
       gap: 16px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 900px) {
+      .top-workspace { grid-template-columns: 1fr; }
     }
 
-    .card {
-      background: var(--card);
+    .search-panel {
+      background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .search-panel h2 { font-size: 1rem; }
+
+    .search-box {
+      display: flex;
+      gap: 8px;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 0.9rem;
+    }
+    input[type="text"]:focus { outline: none; border-color: var(--accent); }
+
+    .suggestions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+    .suggestion-item {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+    }
+    .suggestion-item:hover { border-color: var(--accent); }
+    .suggestion-sub { font-size: 0.75rem; color: var(--muted); }
+
+    .saved-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .pill {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .pill.selected { border-color: var(--accent); color: var(--accent); }
+    .pill span.del { color: var(--muted); font-weight: 700; }
+    .pill span.del:hover { color: var(--bad); }
+
+    .map-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      min-height: 330px;
+      display: flex;
+      flex-direction: column;
+    }
+    #map { flex: 1; width: 100%; min-height: 330px; z-index: 1; }
+    .map-overlay-bar {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 500;
+      display: flex;
+      gap: 6px;
+      background: rgba(11, 17, 32, 0.85);
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      backdrop-filter: blur(4px);
+    }
+    .map-hint {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      z-index: 500;
+      background: rgba(11, 17, 32, 0.85);
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    /* Estado vacío */
+    .empty-state {
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 42px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-state h3 { color: var(--text); margin-bottom: 6px; font-size: 1.1rem; }
+
+    /* Tarjetas 24h */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 440px) {
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+
+    .weather-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
       padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
+    .weather-card.highlighted { border-color: var(--accent); }
 
-    .card-top {
+    .card-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
       gap: 10px;
     }
-    .loc-name { font-size: 1.2rem; font-weight: 700; }
-    .loc-sub { font-size: 0.8rem; color: var(--muted); }
-
-    .remove-btn {
-      padding: 4px 8px;
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .remove-btn:hover { color: var(--bad); border-color: var(--bad); }
-
-    .hero-stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      background: var(--card-inner);
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      text-align: center;
-    }
-    .stat-val { font-size: 1.25rem; font-weight: 700; }
-    .stat-lbl { font-size: 0.75rem; color: var(--muted); }
+    .city-title { font-size: 1.25rem; font-weight: 700; }
+    .city-meta { font-size: 0.78rem; color: var(--muted); }
 
     .badge {
       display: inline-block;
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
     }
     .badge.good { background: rgba(34, 197, 94, 0.15); color: var(--good); }
     .badge.warn { background: rgba(245, 158, 11, 0.15); color: var(--warn); }
     .badge.bad  { background: rgba(239, 68, 68, 0.15); color: var(--bad); }
 
-    .hourly-title {
-      font-size: 0.82rem;
-      color: var(--muted);
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-    .hourly-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 230px;
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-    .hour-row {
+    .kpi-grid {
       display: grid;
-      grid-template-columns: 52px 52px 1fr 1fr;
-      align-items: center;
-      font-size: 0.8rem;
-      background: var(--card-inner);
-      padding: 6px 10px;
-      border-radius: 7px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
     }
-    .hour-time { font-weight: 600; color: #cbd5e1; }
-    .hour-temp { font-weight: 700; }
-    .hour-rain { color: #7dd3fc; }
-    .hour-wind { text-align: right; color: #e2e8f0; }
+    .kpi {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 6px;
+      text-align: center;
+    }
+    .kpi-val { font-size: 1.05rem; font-weight: 700; }
+    .kpi-lbl { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    .chart-box {
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      height: 175px;
+      position: relative;
+    }
+
+    .hourly-table-wrap {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card-inner);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #131c31;
+      color: var(--muted);
+      text-align: left;
+      padding: 7px 8px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(38, 51, 77, 0.5);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .wind-arrow {
+      display: inline-block;
+      font-weight: 700;
+      color: var(--accent);
+    }
 
     footer {
       margin-top: 32px;
       text-align: center;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--muted);
     }
     footer a { color: var(--accent); text-decoration: none; }
@@ -191,43 +313,93 @@
   <div class="container">
     <header>
       <div>
-        <h1>🌦️ Comparador Local: Viento y Lluvia</h1>
-        <p>Datos horarios en tiempo real para comparar zonas de costa, ciudad o montaña.</p>
+        <h1>🛰️ MeteoRadar 24h — Mapa y Previsión Detallada</h1>
+        <p id="status-line">Busca una ciudad o haz clic en el mapa para añadir ubicaciones.</p>
       </div>
-      <button class="primary" onclick="loadAll()">↻ Actualizar ahora</button>
+      <div class="header-actions">
+        <button onclick="useMyLocation()">📍 Usar mi ubicación</button>
+        <button class="primary" onclick="refreshAll()">↻ Actualizar datos</button>
+        <button onclick="clearAll()">🗑️ Limpiar todo</button>
+      </div>
     </header>
 
-    <section class="controls">
-      <input type="text" id="search-input" placeholder="Añadir ciudad o pueblo (ej. Sitges, Berga, Girona)..." onkeydown="if(event.key==='Enter') addLocation()" />
-      <button class="primary" onclick="addLocation()">+ Añadir zona</button>
-      <button onclick="resetDefaults()">Restaurar base</button>
-      <div class="status-msg" id="status-msg">Listo.</div>
+    <!-- ZONA SUPERIOR: BUSCADOR + MAPA -->
+    <section class="top-workspace">
+      <div class="search-panel">
+        <h2>Añadir ubicación</h2>
+        <div class="search-box">
+          <input type="text" id="city-input" placeholder="Escribe ciudad, pueblo o pico..." oninput="debouncedSearch()" onkeydown="if(event.key==='Enter') searchCities()" />
+          <button class="primary" onclick="searchCities()">Buscar</button>
+        </div>
+        <div class="suggestions" id="suggestions"></div>
+
+        <div class="saved-pills" id="saved-pills">
+          <span style="font-size:0.78rem; color:var(--muted)">Sin ubicaciones activas.</span>
+        </div>
+      </div>
+
+      <div class="map-panel">
+        <div class="map-overlay-bar">
+          <button id="radar-btn" onclick="toggleRadar()">🌧️ Radar lluvia: OFF</button>
+          <button onclick="fitMapBounds()">🎯 Centrar puntos</button>
+        </div>
+        <div id="map"></div>
+        <div class="map-hint">💡 Haz clic en cualquier punto del mapa para ver su previsión 24h</div>
+      </div>
     </section>
 
-    <main class="grid" id="grid"></main>
+    <!-- TARJETAS DETALLADAS 24H -->
+    <main id="cards-container"></main>
 
     <footer>
-      Datos meteorológicos por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).
+      Datos horarios: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) ·
+      Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ·
+      Capa radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>
     </footer>
   </div>
 
+  <!-- Leaflet & Chart.js -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
   <script>
-    const STORAGE_KEY = "meteo_locations_v1";
+    const STORAGE_KEY = "meteo_radar_24h_locations";
+    let locations = loadLocations(); // Empieza vacío [] si no hay nada guardado
+    let selectedId = null;
+    let searchTimer = null;
+    let charts = {};
+    let markers = {};
+    let radarLayer = null;
+    let radarActive = false;
 
-    const DEFAULT_LOCATIONS = [
-      { id: "martorell", name: "Martorell", admin: "Cataluña", lat: 41.4744, lon: 1.9306 },
-      { id: "barcelona", name: "Barcelona (Costa)", admin: "Cataluña", lat: 41.3874, lon: 2.1686 },
-      { id: "montserrat", name: "Montserrat", admin: "Montaña", lat: 41.5933, lon: 1.8377 }
-    ];
+    // Inicializar mapa centrado en vista general (sin ciudad fija)
+    const map = L.map("map").setView([40.0, 2.0], 4);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      maxZoom: 18
+    }).addTo(map);
 
-    let locations = loadSavedLocations();
+    // Clic en el mapa añade punto por coordenadas
+    map.on("click", async (e) => {
+      const lat = +e.latlng.lat.toFixed(4);
+      const lon = +e.latlng.lng.toFixed(4);
+      setStatus(`Consultando punto (${lat}, ${lon})...`);
+      const name = await reverseGeocode(lat, lon);
+      addLocation({
+        id: `${lat}_${lon}`,
+        name,
+        sub: `${lat}, ${lon}`,
+        lat,
+        lon
+      });
+    });
 
-    function loadSavedLocations() {
+    function loadLocations() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : [...DEFAULT_LOCATIONS];
+        return raw ? JSON.parse(raw) : [];
       } catch {
-        return [...DEFAULT_LOCATIONS];
+        return [];
       }
     }
 
@@ -235,183 +407,432 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(locations));
     }
 
-    function resetDefaults() {
-      locations = [...DEFAULT_LOCATIONS];
-      saveLocations();
-      loadAll();
+    function setStatus(msg) {
+      document.getElementById("status-line").textContent = msg;
     }
 
-    function removeLocation(id) {
-      locations = locations.filter(l => l.id !== id);
-      saveLocations();
-      loadAll();
+    function debouncedSearch() {
+      clearTimeout(searchTimer);
+      const q = document.getElementById("city-input").value.trim();
+      if (q.length < 2) {
+        document.getElementById("suggestions").innerHTML = "";
+        return;
+      }
+      searchTimer = setTimeout(searchCities, 320);
     }
 
-    function setStatus(text) {
-      document.getElementById("status-msg").textContent = text;
-    }
+    async function searchCities() {
+      const q = document.getElementById("city-input").value.trim();
+      const box = document.getElementById("suggestions");
+      if (!q) return;
 
-    async function addLocation() {
-      const input = document.getElementById("search-input");
-      const query = input.value.trim();
-      if (!query) return;
-
-      setStatus(`Buscando "${query}"...`);
+      box.innerHTML = `<div style="font-size:0.8rem; color:var(--muted)">Buscando...</div>`;
       try {
-        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=es&format=json`;
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=es&format=json`;
         const res = await fetch(url);
         const data = await res.json();
 
         if (!data.results || data.results.length === 0) {
-          setStatus(`No se encontraron resultados para "${query}".`);
+          box.innerHTML = `<div style="font-size:0.8rem; color:var(--muted)">Sin resultados para "${q}".</div>`;
           return;
         }
 
-        const place = data.results[0];
-        const id = `${place.latitude.toFixed(3)}_${place.longitude.toFixed(3)}`;
+        box.innerHTML = data.results.map((r, i) => {
+          const sub = [r.admin1, r.country, r.elevation ? `${r.elevation}m` : ""].filter(Boolean).join(" · ");
+          return `
+            <div class="suggestion-item" onclick='selectSearchResult(${JSON.stringify({
+              id: `${r.latitude.toFixed(3)}_${r.longitude.toFixed(3)}`,
+              name: r.name,
+              sub,
+              lat: r.latitude,
+              lon: r.longitude
+            }).replace(/'/g, "&#39;")})'>
+              <div>
+                <strong>${r.name}</strong>
+                <div class="suggestion-sub">${sub}</div>
+              </div>
+              <span style="color:var(--accent); font-weight:700;">+ Añadir</span>
+            </div>
+          `;
+        }).join("");
+      } catch {
+        box.innerHTML = `<div style="font-size:0.8rem; color:var(--bad)">Error de conexión al buscar.</div>`;
+      }
+    }
 
-        if (locations.some(l => l.id === id)) {
-          setStatus(`${place.name} ya está en tu lista.`);
-          input.value = "";
-          return;
-        }
+    function selectSearchResult(loc) {
+      document.getElementById("city-input").value = "";
+      document.getElementById("suggestions").innerHTML = "";
+      addLocation(loc);
+    }
 
-        locations.push({
-          id,
-          name: place.name,
-          admin: [place.admin1, place.country].filter(Boolean).join(", "),
-          lat: place.latitude,
-          lon: place.longitude
-        });
+    async function reverseGeocode(lat, lon) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10`);
+        const data = await res.json();
+        const addr = data.address || {};
+        return addr.city || addr.town || addr.village || addr.municipality || `Punto ${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      } catch {
+        return `Punto ${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+      }
+    }
 
+    function useMyLocation() {
+      if (!navigator.geolocation) {
+        setStatus("Tu navegador no soporta geolocalización.");
+        return;
+      }
+      setStatus("Solicitando permiso de ubicación...");
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = +pos.coords.latitude.toFixed(4);
+          const lon = +pos.coords.longitude.toFixed(4);
+          const name = await reverseGeocode(lat, lon);
+          addLocation({
+            id: `${lat}_${lon}`,
+            name,
+            sub: "Ubicación actual",
+            lat,
+            lon
+          });
+        },
+        () => setStatus("Permiso de ubicación denegado o no disponible.")
+      );
+    }
+
+    function addLocation(loc) {
+      if (!locations.some(l => l.id === loc.id)) {
+        locations.unshift(loc);
         saveLocations();
-        input.value = "";
-        loadAll();
-      } catch (err) {
-        setStatus("Error al buscar la ubicación.");
       }
+      selectedId = loc.id;
+      map.flyTo([loc.lat, loc.lon], 10, { duration: 0.8 });
+      refreshAll();
     }
 
-    function getConditionBadge(wind, gusts, rainProb, rainMm) {
-      if (rainMm >= 1.5 || rainProb >= 70) {
-        return { cls: "bad", text: "🌧️ Alta probabilidad de lluvia" };
-      }
-      if (gusts >= 45 || wind >= 30) {
-        return { cls: "bad", text: "💨 Viento / rachas fuertes" };
-      }
-      if (rainProb >= 35 || gusts >= 30) {
-        return { cls: "warn", text: "⛅ Viento moderado o chubasco aislado" };
-      }
-      return { cls: "good", text: "✅ Condiciones estables para salir" };
+    function removeLocation(id) {
+      locations = locations.filter(l => l.id !== id);
+      if (selectedId === id) selectedId = locations[0]?.id || null;
+      saveLocations();
+      refreshAll();
     }
 
-    async function fetchWeather(loc) {
-      const params = new URLSearchParams({
-        latitude: loc.lat,
-        longitude: loc.lon,
-        current: "temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m",
-        hourly: "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m",
-        forecast_days: "2",
-        timezone: "auto"
+    function clearAll() {
+      locations = [];
+      selectedId = null;
+      saveLocations();
+      refreshAll();
+    }
+
+    function focusLocation(id) {
+      const loc = locations.find(l => l.id === id);
+      if (!loc) return;
+      selectedId = id;
+      map.flyTo([loc.lat, loc.lon], 11, { duration: 0.7 });
+      renderPills();
+      document.querySelectorAll(".weather-card").forEach(el => {
+        el.classList.toggle("highlighted", el.dataset.id === id);
       });
-
-      const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
-      if (!res.ok) throw new Error("Error API");
-      return res.json();
     }
 
-    async function loadAll() {
-      const grid = document.getElementById("grid");
-      if (locations.length === 0) {
-        grid.innerHTML = `<p style="color:var(--muted)">No hay ubicaciones guardadas. Añade una arriba.</p>`;
+    function fitMapBounds() {
+      if (locations.length === 0) return;
+      const bounds = L.latLngBounds(locations.map(l => [l.lat, l.lon]));
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 11 });
+    }
+
+    async function toggleRadar() {
+      const btn = document.getElementById("radar-btn");
+      if (radarActive && radarLayer) {
+        map.removeLayer(radarLayer);
+        radarActive = false;
+        btn.textContent = "🌧️ Radar lluvia: OFF";
+        btn.classList.remove("active");
         return;
       }
 
-      setStatus("Actualizando datos meteorológicos...");
+      try {
+        const res = await fetch("https://api.rainviewer.com/public/weather-maps.json");
+        const data = await res.json();
+        const past = data.radar?.past;
+        if (!past || past.length === 0) throw new Error("Sin frames");
+        const latestPath = past[past.length - 1].path;
+
+        radarLayer = L.tileLayer(`https://tilecache.rainviewer.com${latestPath}/256/{z}/{x}/{y}/2/1_1.png`, {
+          opacity: 0.55,
+          zIndex: 400
+        }).addTo(map);
+
+        radarActive = true;
+        btn.textContent = "🌧️ Radar lluvia: ON";
+        btn.classList.add("active");
+      } catch {
+        setStatus("No se pudo cargar la capa de radar en este momento.");
+      }
+    }
+
+    function degToCompass(deg) {
+      const dirs = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function evaluate24h(hours) {
+      const maxGust = Math.max(...hours.map(h => h.gust));
+      const maxRainProb = Math.max(...hours.map(h => h.prob));
+      const totalRain = hours.reduce((acc, h) => acc + h.rain, 0);
+
+      if (totalRain >= 4 || maxRainProb >= 75) {
+        return { cls: "bad", text: `🌧️ Lluvia probable (${totalRain.toFixed(1)} mm en 24h)` };
+      }
+      if (maxGust >= 45) {
+        return { cls: "bad", text: `💨 Rachas fuertes hasta ${maxGust} km/h` };
+      }
+      if (maxRainProb >= 40 || maxGust >= 30) {
+        return { cls: "warn", text: `⛅ Viento moderado o chubasco puntual` };
+      }
+      return { cls: "good", text: "✅ Próximas 24h estables" };
+    }
+
+    async function fetch24hWeather(loc) {
+      const params = new URLSearchParams({
+        latitude: loc.lat,
+        longitude: loc.lon,
+        current: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m",
+        hourly: "temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index,relative_humidity_2m",
+        forecast_days: "2",
+        timezone: "auto"
+      });
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
+      if (!res.ok) throw new Error("API error");
+      return res.json();
+    }
+
+    function renderPills() {
+      const box = document.getElementById("saved-pills");
+      if (locations.length === 0) {
+        box.innerHTML = `<span style="font-size:0.78rem; color:var(--muted)">Sin ubicaciones activas.</span>`;
+        return;
+      }
+      box.innerHTML = locations.map(l => `
+        <div class="pill ${l.id === selectedId ? "selected" : ""}" onclick="focusLocation('${l.id}')">
+          <span>${l.name}</span>
+          <span class="del" onclick="event.stopPropagation(); removeLocation('${l.id}')">✕</span>
+        </div>
+      `).join("");
+    }
+
+    function syncMarkers(weatherResults) {
+      Object.values(markers).forEach(m => map.removeLayer(m));
+      markers = {};
+
+      weatherResults.forEach(({ loc, data }) => {
+        const temp = Math.round(data.current.temperature_2m);
+        const wind = Math.round(data.current.wind_speed_10m);
+        const marker = L.marker([loc.lat, loc.lon]).addTo(map);
+        marker.bindPopup(`<strong>${loc.name}</strong><br>${temp}°C · Viento ${wind} km/h`);
+        marker.on("click", () => focusLocation(loc.id));
+        markers[loc.id] = marker;
+      });
+    }
+
+    async function refreshAll() {
+      renderPills();
+      const container = document.getElementById("cards-container");
+
+      // Destruir gráficas previas
+      Object.values(charts).forEach(c => c.destroy());
+      charts = {};
+
+      if (locations.length === 0) {
+        Object.values(markers).forEach(m => map.removeLayer(m));
+        markers = {};
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>Todavía no has añadido ninguna ciudad</h3>
+            <p>Usa el buscador de arriba, pulsa "Usar mi ubicación" o haz clic en cualquier punto del mapa.</p>
+          </div>
+        `;
+        setStatus("Esperando ubicaciones.");
+        return;
+      }
+
+      setStatus("Cargando previsión de 24 horas...");
       try {
         const results = await Promise.all(
-          locations.map(async loc => ({ loc, data: await fetchWeather(loc) }))
+          locations.map(async loc => ({ loc, data: await fetch24hWeather(loc) }))
         );
 
-        grid.innerHTML = results.map(({ loc, data }) => renderCard(loc, data)).join("");
-        const now = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-        setStatus(`Última actualización: ${now}`);
-      } catch (err) {
-        setStatus("No se pudieron cargar algunos datos. Reintenta en unos segundos.");
-      }
-    }
+        syncMarkers(results);
+        container.innerHTML = `<div class="cards-grid" id="cards-grid"></div>`;
+        const grid = document.getElementById("cards-grid");
 
-    function renderCard(loc, data) {
-      const cur = data.current;
-      const hourly = data.hourly;
+        results.forEach(({ loc, data }) => {
+          const cur = data.current;
+          const h = data.hourly;
+          const nowPrefix = cur.time.slice(0, 13);
+          let start = h.time.findIndex(t => t.startsWith(nowPrefix));
+          if (start < 0) start = 0;
 
-      // Buscar el índice de la hora actual para mostrar las próximas 12h
-      const nowIsoHour = cur.time.slice(0, 13);
-      let startIdx = hourly.time.findIndex(t => t.startsWith(nowIsoHour));
-      if (startIdx < 0) startIdx = 0;
+          const hours24 = [];
+          for (let i = start; i < Math.min(start + 24, h.time.length); i++) {
+            hours24.push({
+              time: h.time[i].slice(11, 16),
+              temp: Math.round(h.temperature_2m[i]),
+              feels: Math.round(h.apparent_temperature[i]),
+              prob: h.precipitation_probability[i] ?? 0,
+              rain: h.precipitation[i] ?? 0,
+              wind: Math.round(h.wind_speed_10m[i]),
+              gust: Math.round(h.wind_gusts_10m[i]),
+              dir: h.wind_direction_10m[i] ?? 0,
+              uv: (h.uv_index[i] ?? 0).toFixed(1),
+              hum: h.relative_humidity_2m[i] ?? 0
+            });
+          }
 
-      const nextHours = [];
-      for (let i = startIdx; i < Math.min(startIdx + 12, hourly.time.length); i++) {
-        nextHours.push({
-          time: hourly.time[i].slice(11, 16),
-          temp: Math.round(hourly.temperature_2m[i]),
-          prob: hourly.precipitation_probability[i] ?? 0,
-          rain: hourly.precipitation[i] ?? 0,
-          wind: Math.round(hourly.wind_speed_10m[i]),
-          gust: Math.round(hourly.wind_gusts_10m[i])
+          const badge = evaluate24h(hours24);
+          const canvasId = `chart_${loc.id.replace(/[^a-zA-Z0-9]/g, "_")}`;
+
+          const card = document.createElement("article");
+          card.className = `weather-card ${loc.id === selectedId ? "highlighted" : ""}`;
+          card.dataset.id = loc.id;
+          card.innerHTML = `
+            <div class="card-header">
+              <div>
+                <div class="city-title">${loc.name}</div>
+                <div class="city-meta">${loc.sub} · Elevación ${data.elevation}m</div>
+              </div>
+              <button onclick="removeLocation('${loc.id}')">✕ Quitar</button>
+            </div>
+
+            <div><span class="badge ${badge.cls}">${badge.text}</span></div>
+
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-val">${Math.round(cur.temperature_2m)}°C</div>
+                <div class="kpi-lbl">Sens. ${Math.round(cur.apparent_temperature)}°C</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-val">${Math.round(cur.wind_speed_10m)} <small>km/h</small></div>
+                <div class="kpi-lbl">Rachas ${Math.round(cur.wind_gusts_10m)} (${degToCompass(cur.wind_direction_10m)})</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-val">${cur.precipitation} <small>mm</small></div>
+                <div class="kpi-lbl">Humedad ${cur.relative_humidity_2m}%</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-val">${Math.max(...hours24.map(x => +x.uv)).toFixed(1)}</div>
+                <div class="kpi-lbl">UV máx 24h</div>
+              </div>
+            </div>
+
+            <div class="chart-box">
+              <canvas id="${canvasId}"></canvas>
+            </div>
+
+            <div class="hourly-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Hora</th>
+                    <th>Temp (Sens)</th>
+                    <th>Lluvia</th>
+                    <th>Viento / Racha</th>
+                    <th>Dir</th>
+                    <th>UV</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${hours24.map(row => `
+                    <tr>
+                      <td><strong>${row.time}</strong></td>
+                      <td>${row.temp}° <span style="color:var(--muted)">(${row.feels}°)</span></td>
+                      <td style="color:#7dd3fc">${row.prob}% · ${row.rain}mm</td>
+                      <td>${row.wind} / <strong>${row.gust}</strong> km/h</td>
+                      <td><span class="wind-arrow" style="transform:rotate(${row.dir}deg)">↓</span> ${degToCompass(row.dir)}</td>
+                      <td>${row.uv}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+
+          grid.appendChild(card);
+
+          // Renderizar gráfica 24h (Temp, Rachas viento y Probabilidad lluvia)
+          const ctx = document.getElementById(canvasId).getContext("2d");
+          charts[loc.id] = new Chart(ctx, {
+            type: "line",
+            data: {
+              labels: hours24.map(x => x.time),
+              datasets: [
+                {
+                  label: "Temp (°C)",
+                  data: hours24.map(x => x.temp),
+                  borderColor: "#f59e0b",
+                  backgroundColor: "rgba(245, 158, 11, 0.1)",
+                  yAxisID: "y",
+                  tension: 0.35,
+                  pointRadius: 2
+                },
+                {
+                  label: "Rachas (km/h)",
+                  data: hours24.map(x => x.gust),
+                  borderColor: "#38bdf8",
+                  yAxisID: "y",
+                  tension: 0.35,
+                  pointRadius: 2
+                },
+                {
+                  label: "Prob. lluvia (%)",
+                  data: hours24.map(x => x.prob),
+                  borderColor: "#22c55e",
+                  borderDash: [4, 4],
+                  yAxisID: "y1",
+                  tension: 0.25,
+                  pointRadius: 0
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: "index", intersect: false },
+              plugins: {
+                legend: {
+                  labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } }
+                }
+              },
+              scales: {
+                x: {
+                  ticks: { color: "#94a3b8", maxTicksLimit: 8, font: { size: 10 } },
+                  grid: { color: "rgba(51,65,85,0.3)" }
+                },
+                y: {
+                  position: "left",
+                  ticks: { color: "#94a3b8", font: { size: 10 } },
+                  grid: { color: "rgba(51,65,85,0.3)" }
+                },
+                y1: {
+                  position: "right",
+                  min: 0,
+                  max: 100,
+                  ticks: { color: "#22c55e", font: { size: 10 } },
+                  grid: { drawOnChartArea: false }
+                }
+              }
+            }
+          });
         });
+
+        const nowStr = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+        setStatus(`Actualizado a las ${nowStr} · ${locations.length} ubicación(es) activa(s).`);
+      } catch (err) {
+        setStatus("Error al cargar datos meteorológicos. Reintenta en unos segundos.");
       }
-
-      const maxProb12h = Math.max(...nextHours.map(h => h.prob));
-      const badge = getConditionBadge(cur.wind_speed_10m, cur.wind_gusts_10m, maxProb12h, cur.precipitation);
-
-      return `
-        <article class="card">
-          <div class="card-top">
-            <div>
-              <div class="loc-name">${loc.name}</div>
-              <div class="loc-sub">${loc.admin} · ${loc.lat.toFixed(2)}, ${loc.lon.toFixed(2)}</div>
-            </div>
-            <button class="remove-btn" onclick="removeLocation('${loc.id}')">✕ Quitar</button>
-          </div>
-
-          <div>
-            <span class="badge ${badge.cls}">${badge.text}</span>
-          </div>
-
-          <div class="hero-stats">
-            <div>
-              <div class="stat-val">${Math.round(cur.temperature_2m)}°C</div>
-              <div class="stat-lbl">Ahora</div>
-            </div>
-            <div>
-              <div class="stat-val">${Math.round(cur.wind_speed_10m)} <small style="font-size:0.75rem">km/h</small></div>
-              <div class="stat-lbl">Rachas ${Math.round(cur.wind_gusts_10m)} km/h</div>
-            </div>
-            <div>
-              <div class="stat-val">${cur.precipitation} <small style="font-size:0.75rem">mm</small></div>
-              <div class="stat-lbl">Prob. máx ${maxProb12h}%</div>
-            </div>
-          </div>
-
-          <div>
-            <div class="hourly-title">Próximas 12 horas (Hora · Temp · Lluvia · Viento/Racha)</div>
-            <div class="hourly-list">
-              ${nextHours.map(h => `
-                <div class="hour-row">
-                  <span class="hour-time">${h.time}</span>
-                  <span class="hour-temp">${h.temp}°</span>
-                  <span class="hour-rain">💧 ${h.prob}% (${h.rain}mm)</span>
-                  <span class="hour-wind">💨 ${h.wind} / ${h.gust} km/h</span>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-        </article>
-      `;
     }
 
-    loadAll();
+    refreshAll();
   </script>
 </body>
 </html>
