@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel Meteorológico — Viento y Lluvia</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-inner: rgba(15, 23, 42, 0.6);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 60px;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    header h1 { font-size: 1.6rem; }
+    header p { color: var(--muted); font-size: 0.9rem; }
+
+    .controls {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    button {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    button:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    button.primary {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .status-msg {
+      width: 100%;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .loc-name { font-size: 1.2rem; font-weight: 700; }
+    .loc-sub { font-size: 0.8rem; color: var(--muted); }
+
+    .remove-btn {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .remove-btn:hover { color: var(--bad); border-color: var(--bad); }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--card-inner);
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat-val { font-size: 1.25rem; font-weight: 700; }
+    .stat-lbl { font-size: 0.75rem; color: var(--muted); }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge.good { background: rgba(34, 197, 94, 0.15); color: var(--good); }
+    .badge.warn { background: rgba(245, 158, 11, 0.15); color: var(--warn); }
+    .badge.bad  { background: rgba(239, 68, 68, 0.15); color: var(--bad); }
+
+    .hourly-title {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .hourly-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 230px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .hour-row {
+      display: grid;
+      grid-template-columns: 52px 52px 1fr 1fr;
+      align-items: center;
+      font-size: 0.8rem;
+      background: var(--card-inner);
+      padding: 6px 10px;
+      border-radius: 7px;
+    }
+    .hour-time { font-weight: 600; color: #cbd5e1; }
+    .hour-temp { font-weight: 700; }
+    .hour-rain { color: #7dd3fc; }
+    .hour-wind { text-align: right; color: #e2e8f0; }
+
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🌦️ Comparador Local: Viento y Lluvia</h1>
+        <p>Datos horarios en tiempo real para comparar zonas de costa, ciudad o montaña.</p>
+      </div>
+      <button class="primary" onclick="loadAll()">↻ Actualizar ahora</button>
+    </header>
+
+    <section class="controls">
+      <input type="text" id="search-input" placeholder="Añadir ciudad o pueblo (ej. Sitges, Berga, Girona)..." onkeydown="if(event.key==='Enter') addLocation()" />
+      <button class="primary" onclick="addLocation()">+ Añadir zona</button>
+      <button onclick="resetDefaults()">Restaurar base</button>
+      <div class="status-msg" id="status-msg">Listo.</div>
+    </section>
+
+    <main class="grid" id="grid"></main>
+
+    <footer>
+      Datos meteorológicos por <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).
+    </footer>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "meteo_locations_v1";
+
+    const DEFAULT_LOCATIONS = [
+      { id: "martorell", name: "Martorell", admin: "Cataluña", lat: 41.4744, lon: 1.9306 },
+      { id: "barcelona", name: "Barcelona (Costa)", admin: "Cataluña", lat: 41.3874, lon: 2.1686 },
+      { id: "montserrat", name: "Montserrat", admin: "Montaña", lat: 41.5933, lon: 1.8377 }
+    ];
+
+    let locations = loadSavedLocations();
+
+    function loadSavedLocations() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [...DEFAULT_LOCATIONS];
+      } catch {
+        return [...DEFAULT_LOCATIONS];
+      }
+    }
+
+    function saveLocations() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(locations));
+    }
+
+    function resetDefaults() {
+      locations = [...DEFAULT_LOCATIONS];
+      saveLocations();
+      loadAll();
+    }
+
+    function removeLocation(id) {
+      locations = locations.filter(l => l.id !== id);
+      saveLocations();
+      loadAll();
+    }
+
+    function setStatus(text) {
+      document.getElementById("status-msg").textContent = text;
+    }
+
+    async function addLocation() {
+      const input = document.getElementById("search-input");
+      const query = input.value.trim();
+      if (!query) return;
+
+      setStatus(`Buscando "${query}"...`);
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=es&format=json`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (!data.results || data.results.length === 0) {
+          setStatus(`No se encontraron resultados para "${query}".`);
+          return;
+        }
+
+        const place = data.results[0];
+        const id = `${place.latitude.toFixed(3)}_${place.longitude.toFixed(3)}`;
+
+        if (locations.some(l => l.id === id)) {
+          setStatus(`${place.name} ya está en tu lista.`);
+          input.value = "";
+          return;
+        }
+
+        locations.push({
+          id,
+          name: place.name,
+          admin: [place.admin1, place.country].filter(Boolean).join(", "),
+          lat: place.latitude,
+          lon: place.longitude
+        });
+
+        saveLocations();
+        input.value = "";
+        loadAll();
+      } catch (err) {
+        setStatus("Error al buscar la ubicación.");
+      }
+    }
+
+    function getConditionBadge(wind, gusts, rainProb, rainMm) {
+      if (rainMm >= 1.5 || rainProb >= 70) {
+        return { cls: "bad", text: "🌧️ Alta probabilidad de lluvia" };
+      }
+      if (gusts >= 45 || wind >= 30) {
+        return { cls: "bad", text: "💨 Viento / rachas fuertes" };
+      }
+      if (rainProb >= 35 || gusts >= 30) {
+        return { cls: "warn", text: "⛅ Viento moderado o chubasco aislado" };
+      }
+      return { cls: "good", text: "✅ Condiciones estables para salir" };
+    }
+
+    async function fetchWeather(loc) {
+      const params = new URLSearchParams({
+        latitude: loc.lat,
+        longitude: loc.lon,
+        current: "temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m",
+        hourly: "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m",
+        forecast_days: "2",
+        timezone: "auto"
+      });
+
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
+      if (!res.ok) throw new Error("Error API");
+      return res.json();
+    }
+
+    async function loadAll() {
+      const grid = document.getElementById("grid");
+      if (locations.length === 0) {
+        grid.innerHTML = `<p style="color:var(--muted)">No hay ubicaciones guardadas. Añade una arriba.</p>`;
+        return;
+      }
+
+      setStatus("Actualizando datos meteorológicos...");
+      try {
+        const results = await Promise.all(
+          locations.map(async loc => ({ loc, data: await fetchWeather(loc) }))
+        );
+
+        grid.innerHTML = results.map(({ loc, data }) => renderCard(loc, data)).join("");
+        const now = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+        setStatus(`Última actualización: ${now}`);
+      } catch (err) {
+        setStatus("No se pudieron cargar algunos datos. Reintenta en unos segundos.");
+      }
+    }
+
+    function renderCard(loc, data) {
+      const cur = data.current;
+      const hourly = data.hourly;
+
+      // Buscar el índice de la hora actual para mostrar las próximas 12h
+      const nowIsoHour = cur.time.slice(0, 13);
+      let startIdx = hourly.time.findIndex(t => t.startsWith(nowIsoHour));
+      if (startIdx < 0) startIdx = 0;
+
+      const nextHours = [];
+      for (let i = startIdx; i < Math.min(startIdx + 12, hourly.time.length); i++) {
+        nextHours.push({
+          time: hourly.time[i].slice(11, 16),
+          temp: Math.round(hourly.temperature_2m[i]),
+          prob: hourly.precipitation_probability[i] ?? 0,
+          rain: hourly.precipitation[i] ?? 0,
+          wind: Math.round(hourly.wind_speed_10m[i]),
+          gust: Math.round(hourly.wind_gusts_10m[i])
+        });
+      }
+
+      const maxProb12h = Math.max(...nextHours.map(h => h.prob));
+      const badge = getConditionBadge(cur.wind_speed_10m, cur.wind_gusts_10m, maxProb12h, cur.precipitation);
+
+      return `
+        <article class="card">
+          <div class="card-top">
+            <div>
+              <div class="loc-name">${loc.name}</div>
+              <div class="loc-sub">${loc.admin} · ${loc.lat.toFixed(2)}, ${loc.lon.toFixed(2)}</div>
+            </div>
+            <button class="remove-btn" onclick="removeLocation('${loc.id}')">✕ Quitar</button>
+          </div>
+
+          <div>
+            <span class="badge ${badge.cls}">${badge.text}</span>
+          </div>
+
+          <div class="hero-stats">
+            <div>
+              <div class="stat-val">${Math.round(cur.temperature_2m)}°C</div>
+              <div class="stat-lbl">Ahora</div>
+            </div>
+            <div>
+              <div class="stat-val">${Math.round(cur.wind_speed_10m)} <small style="font-size:0.75rem">km/h</small></div>
+              <div class="stat-lbl">Rachas ${Math.round(cur.wind_gusts_10m)} km/h</div>
+            </div>
+            <div>
+              <div class="stat-val">${cur.precipitation} <small style="font-size:0.75rem">mm</small></div>
+              <div class="stat-lbl">Prob. máx ${maxProb12h}%</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="hourly-title">Próximas 12 horas (Hora · Temp · Lluvia · Viento/Racha)</div>
+            <div class="hourly-list">
+              ${nextHours.map(h => `
+                <div class="hour-row">
+                  <span class="hour-time">${h.time}</span>
+                  <span class="hour-temp">${h.temp}°</span>
+                  <span class="hour-rain">💧 ${h.prob}% (${h.rain}mm)</span>
+                  <span class="hour-wind">💨 ${h.wind} / ${h.gust} km/h</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
