@@ -163,6 +163,9 @@
       flex-direction: column;
     }
     #map { flex: 1; width: 100%; min-height: 330px; z-index: 1; }
+    .dark-tiles {
+      filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
     .map-overlay-bar {
       position: absolute;
       top: 10px;
@@ -364,7 +367,7 @@
 
   <script>
     const STORAGE_KEY = "meteo_radar_24h_locations";
-    let locations = loadLocations(); // Empieza vacío [] si no hay nada guardado
+    let locations = loadLocations();
     let selectedId = null;
     let searchTimer = null;
     let charts = {};
@@ -372,14 +375,13 @@
     let radarLayer = null;
     let radarActive = false;
 
-    // Inicializar mapa centrado en vista general (sin ciudad fija)
     const map = L.map("map").setView([40.0, 2.0], 4);
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
-      maxZoom: 18
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+      className: "dark-tiles"
     }).addTo(map);
 
-    // Clic en el mapa añade punto por coordenadas
     map.on("click", async (e) => {
       const lat = +e.latlng.lat.toFixed(4);
       const lon = +e.latlng.lng.toFixed(4);
@@ -437,7 +439,7 @@
           return;
         }
 
-        box.innerHTML = data.results.map((r, i) => {
+        box.innerHTML = data.results.map((r) => {
           const sub = [r.admin1, r.country, r.elevation ? `${r.elevation}m` : ""].filter(Boolean).join(" · ");
           return `
             <div class="suggestion-item" onclick='selectSearchResult(${JSON.stringify({
@@ -639,7 +641,6 @@
       renderPills();
       const container = document.getElementById("cards-container");
 
-      // Destruir gráficas previas
       Object.values(charts).forEach(c => c.destroy());
       charts = {};
 
@@ -759,7 +760,6 @@
 
           grid.appendChild(card);
 
-          // Renderizar gráfica 24h (Temp, Rachas viento y Probabilidad lluvia)
           const ctx = document.getElementById(canvasId).getContext("2d");
           charts[loc.id] = new Chart(ctx, {
             type: "line",
