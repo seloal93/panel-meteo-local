@@ -562,6 +562,8 @@
 
         radarLayer = L.tileLayer(`https://tilecache.rainviewer.com${latestPath}/256/{z}/{x}/{y}/2/1_1.png`, {
           opacity: 0.55,
+          maxNativeZoom: 7,
+          maxZoom: 19,
           zIndex: 400
         }).addTo(map);
 
