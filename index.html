@@ -550,6 +550,7 @@
         radarActive = false;
         btn.textContent = "🌧️ Radar lluvia: OFF";
         btn.classList.remove("active");
+        setStatus("Radar desactivado.");
         return;
       }
 
@@ -557,12 +558,12 @@
         const res = await fetch("https://api.rainviewer.com/public/weather-maps.json");
         const data = await res.json();
         const past = data.radar?.past;
-        if (!past || past.length === 0) throw new Error("Sin frames");
-        const latestPath = past[past.length - 1].path;
+        if (!past || past.length === 0) throw new Error("Sin frames de radar");
 
-        radarLayer = L.tileLayer(`https://tilecache.rainviewer.com${latestPath}/256/{z}/{x}/{y}/2/1_1.png`, {
-          opacity: 0.55,
-          maxNativeZoom: 7,
+        const latest = past[past.length - 1];
+        radarLayer = L.tileLayer(`https://tilecache.rainviewer.com${latest.path}/256/{z}/{x}/{y}/2/1_1.png`, {
+          opacity: 0.65,
+          maxNativeZoom: 6,
           maxZoom: 19,
           zIndex: 400
         }).addTo(map);
@@ -570,8 +571,9 @@
         radarActive = true;
         btn.textContent = "🌧️ Radar lluvia: ON";
         btn.classList.add("active");
-      } catch {
-        setStatus("No se pudo cargar la capa de radar en este momento.");
+        setStatus(`Radar activo (frame ${new Date(latest.time * 1000).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}). Aleja el mapa si no ves lluvia local.`);
+      } catch (err) {
+        setStatus("RainViewer no respondió o no devolvió frames de radar.");
       }
     }
 
